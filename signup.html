@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Join the Sanctuary | Exclusive Meetups</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #0A0A0B;
+            --bg-card: #161618;
+            --neon-pink: #FF007A;
+            --neon-blue: #00F0FF;
+            --text-main: #FFFFFF;
+            --text-dim: #A1A1AA;
+            --gradient: linear-gradient(135deg, var(--neon-pink), var(--neon-blue));
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        body { 
+            background-color: var(--bg-deep); 
+            color: var(--text-main); 
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .auth-card {
+            background: var(--bg-card);
+            width: 100%;
+            max-width: 400px;
+            padding: 40px;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+
+        .logo {
+            font-family: 'Space Grotesk';
+            font-size: 1.5rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 30px;
+            letter-spacing: -1px;
+        }
+
+        .logo span { color: var(--neon-pink); }
+
+        .form-group { margin-bottom: 20px; }
+        
+        label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input, select {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 14px;
+            border-radius: 12px;
+            color: white;
+            font-size: 0.95rem;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus { border-color: var(--neon-blue); background: rgba(255, 255, 255, 0.06); }
+
+        .btn-main {
+            width: 100%;
+            background: var(--gradient);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        .btn-main:hover { transform: translateY(-2px); opacity: 0.9; }
+        .btn-main:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .auth-footer {
+            text-align: center;
+            margin-top: 25px;
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
+        .auth-footer a { color: var(--neon-blue); text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <div class="auth-card">
+        <div class="logo">SANCTUARY<span>.</span></div>
+        <form id="signup-form">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="username" placeholder="Display name" required>
+            </div>
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="email" placeholder="email@example.com" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="password" placeholder="••••••••" required>
+            </div>
+            <div class="form-group">
+                <label>I Identify As</label>
+                <select id="identity">
+                    <option value="Woman">Woman</option>
+                    <option value="Man">Man</option>
+                    <option value="Couple">Couple</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Age</label>
+                <input type="number" id="age" min="18" max="99" placeholder="21" required>
+            </div>
+            <button type="submit" class="btn-main" id="signupBtn">FINISH & DISCOVER</button>
+        </form>
+
+        <div class="auth-footer">
+            Already a member? <a href="signin.html">Sign In</a>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Supabase Config ---
+        const SB_URL = "https://ilcngmjvqpmuifrxjrwh.supabase.co"; 
+        const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlsY25nbWp2cXBtdWlmcnhqcndoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg1NTQ4NzYsImV4cCI6MjA4NDEzMDg3Nn0.ir09_u0YiAwMZfLQ3w-DJnytDZ-lF1XbMJMJBdv8-us";
+        const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
+
+        // --- 2. Signup Logic ---
+        document.getElementById('signup-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('signupBtn');
+            
+            // UI Feedback
+            btn.innerText = "CREATING ACCOUNT...";
+            btn.disabled = true;
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const username = document.getElementById('username').value;
+            const identity = document.getElementById('identity').value;
+            const age = document.getElementById('age').value;
+
+            // 1. Create the Auth User
+            const { data, error: authError } = await supabaseClient.auth.signUp({
+                email: email,
+                password: password,
+            });
+
+            if (authError) {
+                alert("Signup Failed: " + authError.message);
+                btn.innerText = "FINISH & DISCOVER";
+                btn.disabled = false;
+                return;
+            }
+
+            // 2. Create the Database Profile (Only if Auth succeeded)
+            if (data.user) {
+                const { error: profileError } = await supabaseClient
+                    .from('profiles')
+                    .insert([
+                        { 
+                            id: data.user.id, 
+                            username: username,
+                            identity: identity,
+                            age: parseInt(age)
+                        }
+                    ]);
+
+                if (profileError) {
+                    console.error("Profile sync error:", profileError.message);
+                    // We don't alert here because the user is still created in Auth
+                }
+
+                alert("Success! Check your email for a verification link.");
+                window.location.href = 'signin.html';
+            }
+        };
+
+        // Panic escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === "Escape") window.location.href = "https://google.com";
+        });
+    </script>
+</body>
+</html>

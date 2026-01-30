@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <title>Sanctuary | Exclusive Elite Connections</title>
+    <meta name="description" content="The premier gated community for elite connections in the US and Germany. Join Sanctuary for high-profile networking in New York, Berlin, and beyond.">
+    <link rel="alternate" hreflang="en-US" href="https://yourdomain.com/" />
+    <link rel="alternate" hreflang="de-DE" href="https://yourdomain.com/de" />
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-deep: #0A0A0B; --bg-card: #161618;
+            --neon-pink: #FF007A; --vip-gold: #FFD700;
+            --text-main: #FFFFFF; --text-dim: #A1A1AA;
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-deep); color: var(--text-main); overflow-x: hidden; }
+
+        /* NAV: Desktop vs Mobile */
+        nav { padding: 20px 5%; display: flex; justify-content: space-between; align-items: center; position: absolute; width: 100%; z-index: 10; }
+        .logo { font-family: 'Space Grotesk'; font-size: 1.2rem; font-weight: 700; text-decoration: none; color: white; }
+
+        /* HERO: Responsive Typography */
+        .hero { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 20px; background: radial-gradient(circle at center, #1a0b16 0%, var(--bg-deep) 80%); }
+        .hero h1 { font-family: 'Space Grotesk'; font-size: clamp(2.5rem, 8vw, 6rem); line-height: 1; margin-bottom: 20px; letter-spacing: -2px; }
+        .hero h1 span { color: var(--neon-pink); }
+        .hero p { max-width: 500px; color: var(--text-dim); font-size: clamp(1rem, 2vw, 1.2rem); margin-bottom: 35px; }
+
+        /* CTA: Mobile-First Stacked, Desktop Row */
+        .cta-group { display: flex; flex-direction: column; width: 100%; max-width: 320px; gap: 15px; }
+        @media (min-width: 768px) { .cta-group { flex-direction: row; max-width: none; } }
+
+        .btn { padding: 18px 35px; border-radius: 50px; font-weight: 700; text-decoration: none; transition: 0.3s; font-size: 1rem; text-align: center; border: none; cursor: pointer; }
+        .btn-main { background: var(--neon-pink); color: white; }
+        .btn-vip { background: #000; color: var(--vip-gold); border: 1px solid var(--vip-gold); }
+
+        #age-gate { position: fixed; inset: 0; background: var(--bg-deep); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .gate-content { background: var(--bg-card); padding: 40px; border-radius: 40px; border: 1px solid var(--border); text-align: center; width: 100%; max-width: 400px; }
+    </style>
+</head>
+<body>
+    <div id="age-gate">
+        <div class="gate-content">
+            <h2 style="font-family: 'Space Grotesk'; margin-bottom: 15px;">MEMBER ACCESS</h2>
+            <p style="color: var(--text-dim); margin-bottom: 30px;">You must be 18 or older to enter.</p>
+            <button class="btn btn-main" onclick="closeGate()" style="width: 100%;">I am 18+</button>
+        </div>
+    </div>
+
+    <nav>
+        <a href="index.html" class="logo">SANCTUARY<span>.</span></a>
+        <a href="signin.html" id="nav-auth-link" style="color: var(--text-dim); text-decoration: none; font-weight: 600;">Sign In</a>
+    </nav>
+
+    <section class="hero">
+        <h1>Connect.<span>Intimately.</span></h1>
+        <p>The world's most exclusive gated community for elite connections.</p>
+        <div class="cta-group">
+            <a href="signup.html" id="hero-primary-btn" class="btn btn-main">Explore Now</a>
+            <button class="btn btn-vip" onclick="handleVipRouting()">👑 Join VIP Club</button>
+        </div>
+    </section>
+
+    <script>
+        const SB_URL = "https://ilcngmjvqpmuifrxjrwh.supabase.co";
+        const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlsY25nbWp2cXBtdWlmcnhqcndoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg1NTQ4NzYsImV4cCI6MjA4NDEzMDg3Nn0.ir09_u0YiAwMZfLQ3w-DJnytDZ-lF1XbMJMJBdv8-us";
+        const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
+
+        function closeGate() {
+            document.getElementById('age-gate').style.opacity = '0';
+            setTimeout(() => { document.getElementById('age-gate').style.display = 'none'; }, 500);
+        }
+
+        async function handleVipRouting() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            window.location.href = !session ? 'signup.html' : 'discover.html?action=upgrade';
+        }
+
+        async function checkSession() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session) {
+                document.getElementById('nav-auth-link').innerText = "Dashboard";
+                document.getElementById('nav-auth-link').href = "discover.html";
+                document.getElementById('hero-primary-btn').innerText = "Enter Sanctuary";
+                document.getElementById('hero-primary-btn').href = "discover.html";
+            }
+        }
+        window.onload = checkSession;
+    </script>
+</body>
+</html>

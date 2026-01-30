@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Discover | Sanctuary Premium</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-deep: #0A0A0B; --bg-card: #161618;
+            --neon-pink: #FF007A; --neon-blue: #00F0FF;
+            --text-main: #FFFFFF; --text-dim: #A1A1AA;
+            --border: rgba(255, 255, 255, 0.08); --vip-gold: #FFD700;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-deep); color: var(--text-main); line-height: 1.6; overflow-x: hidden; }
+
+        .nav-bar { padding: 20px 5%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); background: rgba(10, 10, 11, 0.8); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 100; }
+        .logo { font-family: 'Space Grotesk'; font-weight: 800; font-size: 1.2rem; text-decoration: none; color: white; }
+        .logo span { color: var(--neon-pink); }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 25px; padding: 30px 20px; max-width: 1400px; margin: 0 auto; }
+
+        .card { background: var(--bg-card); border-radius: 32px; border: 1px solid var(--border); overflow: hidden; position: relative; transition: 0.4s cubic-bezier(0.165, 0.84, 0.44, 1); }
+        .card:hover { transform: translateY(-8px); border-color: var(--vip-gold); box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
+        .card-img { width: 100%; height: 420px; object-fit: cover; transition: 0.6s; }
+        
+        .card-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 30px 20px; background: linear-gradient(to top, rgba(0,0,0,1) 30%, transparent); }
+        .vip-tag { position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.8); color: var(--vip-gold); padding: 8px 16px; border-radius: 50px; font-size: 0.7rem; font-weight: 800; border: 1px solid var(--vip-gold); box-shadow: 0 4px 15px rgba(255, 215, 0, 0.2); z-index: 2; display: flex; align-items: center; gap: 6px; }
+
+        .btn { width: 100%; padding: 16px; border-radius: 16px; border: none; font-weight: 700; cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.9rem; margin-top: 12px; }
+        .btn-chat { background: #fff; color: #000; }
+        .btn-chat:hover { background: var(--neon-blue); }
+        .btn-lock { background: rgba(255, 255, 255, 0.05); color: var(--text-dim); border: 1px solid var(--border); }
+        .btn-upgrade { background: var(--neon-pink); color: white; }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 1000; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(20px); }
+        .modal-content { background: #000; padding: 40px; border-radius: 40px; border: 1px solid var(--border); width: 100%; max-width: 450px; text-align: center; }
+        .pay-btn { width: 100%; padding: 20px; border-radius: 20px; margin-bottom: 12px; border: 1px solid var(--border); background: #111; color: white; cursor: pointer; display: flex; align-items: center; gap: 15px; font-weight: 700; transition: 0.3s; }
+        .pay-btn:hover { border-color: var(--neon-pink); }
+        
+        #confirm-box { display: none; margin-top: 20px; padding-top: 20px; border-top: 1px solid #333; animation: slideUp 0.4s ease; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <nav class="nav-bar">
+        <a href="index.html" class="logo">SANCTUARY<span>.</span></a>
+        <div id="user-rank" style="font-size: 0.75rem; font-weight: 700; color: var(--text-dim);">Checking...</div>
+    </nav>
+
+    <div class="grid" id="profile-grid"></div>
+
+    <div class="modal" id="vip-modal">
+        <div class="modal-content">
+            <div style="font-size: 4rem; margin-bottom: 10px;">👑</div>
+            <h2 style="font-family: 'Space Grotesk'; font-size: 2rem; margin-bottom: 10px;">VIP STATUS REQUIRED</h2>
+            <p style="color: var(--text-dim); margin-bottom: 30px;">Only VIP members can initiate contact with other elite members.</p>
+            
+            <div class="pay-btn" onclick="handlePay('paypal')"><i class="fa-brands fa-paypal" style="color:#0070ba"></i> PayPal</div>
+            <div class="pay-btn" onclick="handlePay('cashapp')"><i class="fa-solid fa-dollar-sign" style="color:#00D632"></i> CashApp</div>
+            <div class="pay-btn" onclick="handlePay('btc')"><i class="fa-brands fa-bitcoin" style="color:#f7931a"></i> Bitcoin (Copy)</div>
+
+            <div id="confirm-box">
+                <button class="btn btn-upgrade" id="notif-btn" onclick="notifyAdmin()">I HAVE PAID - ALERT ADMIN</button>
+            </div>
+
+            <button onclick="closeModal()" style="background:transparent; border:none; color:#555; margin-top:20px; cursor:pointer;">Dismiss</button>
+        </div>
+    </div>
+
+    <script>
+        const SB_URL = "https://ilcngmjvqpmuifrxjrwh.supabase.co";
+        const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlsY25nbWp2cXBtdWlmcnhqcndoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg1NTQ4NzYsImV4cCI6MjA4NDEzMDg3Nn0.ir09_u0YiAwMZfLQ3w-DJnytDZ-lF1XbMJMJBdv8-us";
+        const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
+
+        let myProfile = null;
+        let config = null;
+
+        async function init() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.href = 'signin.html'; return; }
+
+            const [pReq, cReq, profilesReq] = await Promise.all([
+                supabaseClient.from('profiles').select('*').eq('id', session.user.id).single(),
+                supabaseClient.from('system_config').select('*').eq('id', 1).single(),
+                supabaseClient.from('profiles').select('*')
+            ]);
+
+            myProfile = pReq.data;
+            config = cReq.data;
+            document.getElementById('user-rank').innerText = myProfile.is_vip ? "⭐ VIP MEMBER" : "BASIC MEMBER";
+
+            // CHECK SMART ROUTE: Auto-open if redirected from Index 'Join VIP'
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('action') === 'upgrade' && !myProfile.is_vip) {
+                openModal();
+            }
+
+            const grid = document.getElementById('profile-grid');
+            grid.innerHTML = "";
+
+            profilesReq.data.forEach(p => {
+                if(p.id === session.user.id) return;
+                
+                const isTargetVip = p.is_vip;
+                // PROFESSIONAL LOGIC: Only VIPs can chat with VIPs.
+                const canChat = !isTargetVip || (isTargetVip && myProfile.is_vip);
+
+                grid.innerHTML += `
+                    <div class="card">
+                        ${isTargetVip ? `<div class="vip-tag"><i class="fa-solid fa-crown"></i> ELITE VIP</div>` : ''}
+                        <img src="${p.avatar_url || 'https://via.placeholder.com/400x500'}" class="card-img">
+                        <div class="card-overlay">
+                            <h3>${p.username}</h3>
+                            <p style="color: var(--text-dim); font-size: 0.8rem; margin-bottom: 15px;">${p.identity || 'Member'}</p>
+                            ${canChat ? 
+                                `<button class="btn btn-chat" onclick="goToChat('${p.id}')">Connect & Chat</button>` :
+                                `<button class="btn btn-lock" onclick="openModal()">Upgrade to Chat VIP</button>`
+                            }
+                        </div>
+                    </div>`;
+            });
+        }
+
+        async function goToChat(tid) {
+            // Establish connection and go to chat
+            await supabaseClient.from('connections').upsert([{ user_id: myProfile.id, friend_id: tid }]);
+            window.location.href = `chat.html?friend=${tid}`;
+        }
+
+        function openModal() { document.getElementById('vip-modal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('vip-modal').style.display = 'none'; }
+
+        function handlePay(method) {
+            if (method === 'paypal') window.open(config.paypal_link, '_blank');
+            else if (method === 'cashapp') window.open(config.cashapp_link, '_blank');
+            else if (method === 'btc') { navigator.clipboard.writeText(config.bitcoin_address); alert("BTC Address Copied!"); }
+            document.getElementById('confirm-box').style.display = 'block';
+        }
+
+        async function notifyAdmin() {
+            const btn = document.getElementById('notif-btn');
+            btn.innerText = "Processing...";
+            const { error } = await supabaseClient.from('profiles').update({ vip_status: 'pending' }).eq('id', myProfile.id);
+            if (!error) {
+                alert("Success! Admin has been notified. Please wait for approval (usually 5-10 mins).");
+                closeModal();
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

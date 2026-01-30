@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Messages | Sanctuary</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-main: #0A0A0B;
+            --bg-sidebar: #121214;
+            --pink: #FF007A;
+            --text-main: #FFFFFF;
+            --text-dim: #A1A1AA;
+            --border: rgba(255, 255, 255, 0.08);
+            --bubble-mine: #FF007A;
+            --bubble-theirs: #27272A;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg-main); color: var(--text-main); height: 100vh; overflow: hidden; display: flex; }
+
+        /* Sidebar UI */
+        .sidebar { 
+            width: 100%; max-width: 380px; background: var(--bg-sidebar); 
+            border-right: 1px solid var(--border); display: flex; flex-direction: column; 
+            transition: 0.3s ease; z-index: 10;
+        }
+        .sidebar-header { padding: 24px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        
+        .contact-list { flex: 1; overflow-y: auto; }
+        .contact-item { 
+            padding: 16px 20px; display: flex; align-items: center; gap: 14px; 
+            cursor: pointer; transition: 0.2s; border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+        .contact-item:hover { background: rgba(255,255,255,0.05); }
+        .contact-item img { width: 55px; height: 55px; border-radius: 50%; object-fit: cover; }
+
+        /* Chat UI */
+        .chat-main { flex: 1; display: flex; flex-direction: column; background: var(--bg-main); position: relative; transition: 0.3s ease; }
+        .chat-header { 
+            padding: 15px 20px; border-bottom: 1px solid var(--border); 
+            display: flex; align-items: center; gap: 15px; background: rgba(10, 10, 11, 0.8); backdrop-filter: blur(10px);
+        }
+        .back-btn { display: none; font-size: 1.2rem; cursor: pointer; color: var(--pink); margin-right: 10px; }
+
+        .messages-container { 
+            flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+            background-image: radial-gradient(circle at 50% 50%, #1a0b12 0%, #0a0a0b 100%);
+        }
+
+        .msg { max-width: 75%; padding: 12px 16px; border-radius: 20px; font-size: 0.95rem; line-height: 1.4; word-wrap: break-word; }
+        .msg.mine { align-self: flex-end; background: var(--bubble-mine); color: white; border-bottom-right-radius: 4px; }
+        .msg.theirs { align-self: flex-start; background: var(--bubble-theirs); color: white; border-bottom-left-radius: 4px; }
+
+        .input-area { padding: 15px 20px; background: var(--bg-sidebar); border-top: 1px solid var(--border); }
+        #send-form { display: flex; gap: 12px; align-items: center; }
+        #msg-input { flex: 1; background: #27272A; border: none; padding: 14px 20px; border-radius: 25px; color: white; outline: none; font-size: 1rem; }
+        .send-btn { background: var(--pink); color: white; border: none; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        /* Mobile View Logic */
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; max-width: none; position: absolute; height: 100%; left: 0; }
+            .chat-main { position: absolute; width: 100%; height: 100%; left: 100%; }
+            body.view-chat .sidebar { left: -100%; }
+            body.view-chat .chat-main { left: 0; }
+            .back-btn { display: block; }
+        }
+    </style>
+</head>
+<body id="chat-body">
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2 style="font-weight: 800;">Messages</h2>
+            <a href="discover.html" style="color: var(--text-dim); text-decoration: none;"><i class="fa-solid fa-house"></i></a>
+        </div>
+        <div class="contact-list" id="contact-list">
+            </div>
+    </div>
+
+    <div class="chat-main">
+        <div class="chat-header">
+            <div class="back-btn" onclick="closeChat()"><i class="fa-solid fa-chevron-left"></i></div>
+            <img id="header-avatar" src="" style="width:40px; height:40px; border-radius:50%; object-fit:cover; display:none;">
+            <div>
+                <div id="chat-title" style="font-weight: 700;">Select a Match</div>
+                <div id="online-status" style="font-size: 0.7rem; color: #22c55e; display:none;"><i class="fa-solid fa-circle"></i> Online</div>
+            </div>
+        </div>
+
+        <div class="messages-container" id="messages">
+            <div style="margin: auto; color: var(--text-dim); text-align: center;">
+                <i class="fa-regular fa-comments" style="font-size: 3rem; margin-bottom: 10px; display: block;"></i>
+                Pick a conversation to start
+            </div>
+        </div>
+
+        <div class="input-area">
+            <form id="send-form">
+                <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off">
+                <button type="submit" class="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const SB_URL = "https://ilcngmjvqpmuifrxjrwh.supabase.co";
+        const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlsY25nbWp2cXBtdWlmcnhqcndoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg1NTQ4NzYsImV4cCI6MjA4NDEzMDg3Nn0.ir09_u0YiAwMZfLQ3w-DJnytDZ-lF1XbMJMJBdv8-us";
+        const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
+
+        let myId = null;
+        let activeRoom = null;
+        let activeFriendId = null;
+
+        async function init() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.href = 'signin.html'; return; }
+            myId = session.user.id;
+            
+            requestNotifPermission();
+            loadContacts();
+            listenToMessages();
+        }
+
+        async function loadContacts() {
+            const { data: conns } = await supabaseClient.from('connections').select('friend_id').eq('user_id', myId);
+            const list = document.getElementById('contact-list');
+            list.innerHTML = '';
+            
+            if (conns) {
+                for (let c of conns) {
+                    const { data: f } = await supabaseClient.from('profiles').select('*').eq('id', c.friend_id).single();
+                    if (!f) continue;
+                    const room = [myId, f.id].sort().join('_');
+                    list.innerHTML += `
+                        <div class="contact-item" onclick="openChat('${room}', '${f.username}', '${f.avatar_url}', '${f.id}')">
+                            <img src="${f.avatar_url || 'https://via.placeholder.com/100'}">
+                            <div style="flex:1">
+                                <div style="font-weight:700;">${f.username}</div>
+                                <div style="font-size:0.8rem; color:var(--text-dim)">Tap to chat</div>
+                            </div>
+                        </div>`;
+                }
+            }
+        }
+
+        async function openChat(room, name, avatar, friendId) {
+            activeRoom = room;
+            activeFriendId = friendId;
+            document.body.classList.add('view-chat');
+            document.getElementById('chat-title').innerText = name;
+            document.getElementById('header-avatar').src = avatar || 'https://via.placeholder.com/100';
+            document.getElementById('header-avatar').style.display = 'block';
+            document.getElementById('online-status').style.display = 'block';
+
+            const { data: msgs } = await supabaseClient.from('chat_messages').select('*').eq('room_id', room).order('created_at');
+            const box = document.getElementById('messages');
+            box.innerHTML = '';
+            msgs?.forEach(appendMessage);
+        }
+
+        function closeChat() { document.body.classList.remove('view-chat'); activeRoom = null; }
+
+        function appendMessage(m) {
+            const box = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = `msg ${m.sender_id === myId ? 'mine' : 'theirs'}`;
+            div.innerText = m.content;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function listenToMessages() {
+            supabaseClient.channel('realtime_chat')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
+                const m = payload.new;
+                if (m.room_id === activeRoom) {
+                    appendMessage(m);
+                } else if (m.receiver_id === myId) {
+                    showNotification(m);
+                }
+            }).subscribe();
+        }
+
+        async function requestNotifPermission() {
+            if (Notification.permission !== "granted") await Notification.requestPermission();
+        }
+
+        function showNotification(m) {
+            if (Notification.permission === "granted") {
+                new Notification("New Message", { body: m.content });
+                const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3');
+                audio.play();
+            }
+        }
+
+        document.getElementById('send-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('msg-input');
+            if(!input.value || !activeRoom) return;
+            
+            const text = input.value;
+            input.value = '';
+
+            const { error } = await supabaseClient.from('chat_messages').insert([{ 
+                room_id: activeRoom, 
+                sender_id: myId, 
+                receiver_id: activeFriendId,
+                content: text 
+            }]);
+            
+            if (error) console.error(error);
+        };
+
+        window.onload = init;
+    </script>
+</body>
+</html>

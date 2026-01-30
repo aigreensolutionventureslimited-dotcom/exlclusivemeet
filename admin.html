@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Sanctuary</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-deep: #060607; --bg-card: #111112;
+            --neon-pink: #FF007A; --neon-blue: #00F0FF;
+            --text-main: #FFFFFF; --text-dim: #A1A1AA;
+            --border: rgba(255, 255, 255, 0.08); --vip-gold: #FFD700;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background-color: var(--bg-deep); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
+
+        .sidebar { width: 280px; border-right: 1px solid var(--border); padding: 30px; display: flex; flex-direction: column; gap: 20px; }
+        .main { flex: 1; overflow-y: auto; padding: 40px; }
+        
+        .card { background: var(--bg-card); border: 1px solid var(--border); padding: 25px; border-radius: 20px; margin-bottom: 25px; }
+        h2 { font-family: 'Space Grotesk'; font-size: 1.2rem; margin-bottom: 20px; color: var(--neon-blue); display: flex; align-items: center; gap: 10px; }
+
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 8px; text-transform: uppercase; }
+        input { width: 100%; background: #000; border: 1px solid var(--border); padding: 12px; border-radius: 10px; color: #fff; outline: none; }
+        
+        .btn { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; transition: 0.3s; }
+        .btn-save { background: var(--neon-pink); color: white; }
+        .btn-approve { background: var(--vip-gold); color: #000; width: auto; padding: 5px 15px; font-size: 0.8rem; }
+
+        .request-item { display: flex; justify-content: space-between; align-items: center; background: #000; padding: 15px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 10px; animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        
+        #log-console { background: #000; padding: 15px; border-radius: 10px; font-family: monospace; font-size: 0.8rem; height: 150px; overflow-y: auto; border: 1px solid var(--border); color: #00ff88; }
+    </style>
+</head>
+<body>
+
+    <audio id="notif-sound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"></audio>
+
+    <div class="sidebar">
+        <h2 style="color: var(--neon-pink)">SANCTUARY ADM</h2>
+        <div id="log-console">System Online...</div>
+        <button class="btn" style="background: transparent; border: 1px solid var(--border); color: var(--text-dim); margin-top: auto;" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="main">
+        <div class="card">
+            <h2><i class="fa-solid fa-bell"></i> Pending VIP Approvals</h2>
+            <div id="vip-requests-list">
+                <p style="color: var(--text-dim)">No active requests.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2><i class="fa-solid fa-gear"></i> Payment Links</h2>
+            <div class="input-group">
+                <label>PayPal Link</label>
+                <input type="text" id="url-paypal">
+            </div>
+            <div class="input-group">
+                <label>CashApp Link</label>
+                <input type="text" id="url-cashapp">
+            </div>
+            <div class="input-group">
+                <label>Bitcoin Address</label>
+                <input type="text" id="url-crypto">
+            </div>
+            <div class="input-group">
+                <label>VIP Monthly Price ($)</label>
+                <input type="number" id="m-price">
+            </div>
+            <button class="btn btn-save" onclick="saveSettings()">Update All Settings</button>
+        </div>
+    </div>
+
+    <script>
+        const SB_URL = "https://ilcngmjvqpmuifrxjrwh.supabase.co";
+        const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlsY25nbWp2cXBtdWlmcnhqcndoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg1NTQ4NzYsImV4cCI6MjA4NDEzMDg3Nn0.ir09_u0YiAwMZfLQ3w-DJnytDZ-lF1XbMJMJBdv8-us";
+        const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
+
+        // 1. Load Everything
+        async function init() {
+            loadConfig();
+            loadRequests();
+            listenForChanges();
+        }
+
+        async function loadConfig() {
+            const { data } = await supabaseClient.from('system_config').select('*').eq('id', 1).single();
+            if (data) {
+                document.getElementById('url-paypal').value = data.paypal_link || "";
+                document.getElementById('url-cashapp').value = data.cashapp_link || "";
+                document.getElementById('url-crypto').value = data.bitcoin_address || "";
+                document.getElementById('m-price').value = data.monthly_price || 0;
+            }
+        }
+
+        async function saveSettings() {
+            const updates = {
+                paypal_link: document.getElementById('url-paypal').value,
+                cashapp_link: document.getElementById('url-cashapp').value,
+                bitcoin_address: document.getElementById('url-crypto').value,
+                monthly_price: parseFloat(document.getElementById('m-price').value)
+            };
+            const { error } = await supabaseClient.from('system_config').update(updates).eq('id', 1);
+            if (!error) alert("Settings Saved!");
+        }
+
+        // 2. VIP Approval Logic
+        async function loadRequests() {
+            const { data: requests } = await supabaseClient.from('profiles').select('id, username, vip_status').eq('vip_status', 'pending');
+            const list = document.getElementById('vip-requests-list');
+            list.innerHTML = requests.length ? "" : "<p style='color: var(--text-dim)'>No pending requests.</p>";
+            
+            requests.forEach(r => {
+                list.innerHTML += `
+                    <div class="request-item">
+                        <span><strong>${r.username}</strong> requested VIP</span>
+                        <button class="btn btn-approve" onclick="approveVIP('${r.id}', '${r.username}')">Approve Access</button>
+                    </div>`;
+            });
+        }
+
+        async function approveVIP(uid, name) {
+            const { error } = await supabaseClient.from('profiles').update({ is_vip: true, vip_status: 'approved' }).eq('id', uid);
+            if (!error) {
+                log(`Approved ${name}`);
+                loadRequests();
+            }
+        }
+
+        // 3. Real-time Sound & Updates
+        function listenForChanges() {
+            supabaseClient
+                .channel('admin-vip-monitor')
+                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, (payload) => {
+                    if (payload.new.vip_status === 'pending') {
+                        document.getElementById('notif-sound').play().catch(() => {});
+                        log(`ALERT: New VIP request from ${payload.new.username}`);
+                        loadRequests();
+                    }
+                })
+                .subscribe();
+        }
+
+        function log(msg) {
+            const consoleBox = document.getElementById('log-console');
+            const time = new Date().toLocaleTimeString();
+            consoleBox.innerHTML = `[${time}] ${msg}<br>` + consoleBox.innerHTML;
+        }
+
+        async function logout() { await supabaseClient.auth.signOut(); window.location.href = 'signin.html'; }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
